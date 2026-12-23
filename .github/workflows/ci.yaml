@@ -1,51 +1,76 @@
-name: Ci pipeline to build the code 
+
+name: CI CD Pipeline - Maven to Tomcat
+
 on:
   push:
-    branches: master
+    branches:
+      - master
+
+  workflow_dispatch:
+
 jobs:
-   build-deploy:
-     runs-on: ubuntu-latest
-     steps:
-       - name: checkout code 
-         uses: actions/checkout@v5
-       - name: set-up  jdk
-         uses: actions/setup-java@v5
-         with:
-           distribution: 'temurin'
-           java-version:  '17' # update java version
-       - name: maven validate
-         run: mvn validate
-       - name: maven compile
-         run: mvn compile
-       - name: maven test 
-         run: mvn test
-       - name: maven package
-         run: mvn package
-       - name: verify war file
-         run: ls -lh target/
-         # Deploy to Tomcat
-       
-       # Deploy WAR to Tomcat
-       - name: Deploy WAR to Tomcat
-         env:
-           TOMCAT_HOST: ${{ secrets.TOMCAT_HOST }}
-           TOMCAT_USER: ${{ secrets.TOMCAT_USER }}
-           TOMCAT_PASSWORD: ${{ secrets.TOMCAT_PASSWORD }}
+  build-deploy:
 
-         run: |
-           if [ -z "$TOMCAT_HOST" ]; then
-             echo "TOMCAT_HOST secret is empty"
-             exit 1
-           fi
+    runs-on: ubuntu-latest
 
-           curl -v --fail --show-error \
-             -u "$TOMCAT_USER:$TOMCAT_PASSWORD" \
-             -T target/TrainBook-1.0.0-SNAPSHOT.war \
-             "http://${TOMCAT_HOST}:8080/manager/text/deploy?path=/TrainBook&update=true"
-    
-         
-           
-              
-              
+    steps:
 
+      # 1. Checkout source code
+      - name: Checkout Code
+        uses: actions/checkout@v5
 
+      # 2. Setup Java JDK
+      - name: Setup JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 3. Maven Validate
+      - name: Maven Validate
+        run: mvn validate
+
+      # 4. Maven Compile
+      - name: Maven Compile
+        run: mvn compile
+
+      # 5. Maven Test
+      - name: Maven Test
+        run: mvn test
+
+      # 6. Maven Package
+      - name: Maven Package
+        run: mvn clean package -DskipTests
+
+      # 7. Verify WAR file
+      - name: Verify WAR File
+        run: |
+          ls -lh target/
+          test -f target/TrainBook-1.0.0-SNAPSHOT.war
+
+      # 8. Deploy WAR to Tomcat
+      - name: Deploy WAR to Tomcat
+        env:
+          TOMCAT_HOST: ${{ secrets.TOMCAT_HOST }}
+          TOMCAT_USER: ${{ secrets.TOMCAT_USER }}
+          TOMCAT_PASSWORD: ${{ secrets.TOMCAT_PASSWORD }}
+
+        run: |
+          echo "Starting Tomcat deployment..."
+
+          if [ -z "$TOMCAT_HOST" ] || \
+             [ -z "$TOMCAT_USER" ] || \
+             [ -z "$TOMCAT_PASSWORD" ]; then
+            echo "Tomcat secrets are missing"
+            exit 1
+          fi
+
+          curl --fail --show-error \
+            --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+            --upload-file target/TrainBook-1.0.0-SNAPSHOT.war \
+            "http://${TOMCAT_HOST}:8080/manager/text/deploy?path=/TrainBook&update=true"
+
+      # 9. Deployment success
+      - name: Deployment Success
+        run: echo "TrainBook application deployed successfully!"
