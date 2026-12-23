@@ -24,13 +24,25 @@ jobs:
        - name: verify war file
          run: ls -lh target/
          # Deploy to Tomcat
-       - name: deploy war to tomcat
-         run: | 
-                curl -v -u ${{ secrets.TOMCAT_USER }}:${{ secrets.TOMCAT_PASSWORD }} \
-                  -T target/TrainBook-1.0.0-SNAPSHOT.war \
-                  "http://${{ secrets.TOMCAT_HOST }}:8080/manager/text/deploy?path=/TrainBook&update=true"
+       
+       # Deploy WAR to Tomcat
+       - name: Deploy WAR to Tomcat
+         env:
+           TOMCAT_HOST: ${{ secrets.TOMCAT_HOST }}
+           TOMCAT_USER: ${{ secrets.TOMCAT_USER }}
+           TOMCAT_PASSWORD: ${{ secrets.TOMCAT_PASSWORD }}
 
-                 
+         run: |
+           if [ -z "$TOMCAT_HOST" ]; then
+             echo "TOMCAT_HOST secret is empty"
+             exit 1
+           fi
+
+           curl -v --fail --show-error \
+             -u "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+             -T target/TrainBook-1.0.0-SNAPSHOT.war \
+             "http://${TOMCAT_HOST}:8080/manager/text/deploy?path=/TrainBook&update=true"
+    
          
            
               
